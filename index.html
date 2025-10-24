@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프리미엄 편의점 클릭커 시뮬레이터</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            color: #333;
+        }
+
+        .game-container {
+            width: 900px;
+            height: 600px;
+            background-image: url('https://via.placeholder.com/900x600/b0e0e6/808080?text=프리미엄+편의점+배경+이미지'); /* 실제 이미지 URL로 변경하세요! */
+            background-size: cover;
+            background-position: center;
+            border: 5px solid #004d40;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .stats-panel {
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 0 0 8px 8px;
+            text-align: center;
+            font-size: 1.1em;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-around;
+        }
+
+        .click-area {
+            flex-grow: 1; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .click-button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 25px 50px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.8em;
+            cursor: pointer;
+            transition: background-color 0.1s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .click-button:active {
+            background-color: #45a049;
+            transform: scale(0.98);
+        }
+
+        .side-actions {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 50px;
+        }
+
+        .side-button {
+            padding: 15px 25px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background-color: #FBC02D;
+            color: #333;
+            font-weight: bold;
+            transition: background-color 0.1s;
+        }
+
+        .shop-container {
+            width: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 15px;
+            box-sizing: border-box;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .upgrade-button {
+            padding: 10px 15px;
+            font-size: 0.9em;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #1976D2;
+            color: white;
+            transition: background-color 0.1s;
+        }
+
+        .upgrade-button:hover:not(:disabled) {
+            background-color: #0b7dda;
+        }
+
+        .upgrade-button:disabled {
+            background-color: #aaa;
+            cursor: not-allowed;
+        }
+
+        /* 클릭 시 팝업 텍스트 */
+        .popup-text {
+            position: absolute;
+            color: gold;
+            font-weight: bold;
+            font-size: 1.5em;
+            pointer-events: none;
+            animation: fade-up 1s ease-out;
+            opacity: 0;
+            z-index: 10;
+        }
+
+        @keyframes fade-up {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-50px); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container" id="gameContainer">
+        <div class="stats-panel">
+            <span>매출: $<span id="moneyDisplay">0</span></span>
+            <span>XP: <span id="xpDisplay">0</span></span>
+            <span>클릭당 $: $<span id="clickValueDisplay">1</span></span>
+            <span>알바: <span id="employeeCount">0</span>명</span>
+            <span>자동 매출: $<span id="autoMoneyDisplay">0</span>/초</span>
+        </div>
+
+        <div class="click-area">
+            <button class="click-button" onclick="handleMainClick(event)">계산하기 (손님 응대)</button>
+            
+            <div class="side-actions">
+                <button class="side-button" onclick="handleSideClick(event)">재고 채우기 (+<span id="xpGainDisplay">1</span> XP)</button>
+            </div>
+        </div>
+
+        <div class="shop-container">
+            <button class="upgrade-button" id="hireButton" onclick="hireEmployee()">
+                알바 고용: $<span id="hireCostDisplay">1000</span> (클릭 $ x2)
+            </button>
+
+            <button class="upgrade-button" id="posUpgradeButton" onclick="upgradeClickValue()">
+                POS 업그레이드: $<span id="upgradeCostDisplay">50</span> (클릭 $ +1)
+            </button>
+
+            <button class="upgrade-button" id="autoRobotButton" onclick="buyAutoRobot()">
+                자동 재고 로봇: $<span id="autoRobotCostDisplay">5000</span> (+1 자동 $)
+            </button>
+
+            <button class="upgrade-button" id="displayUpgradeButton" onclick="upgradeDisplay()">
+                냉장고 확장: $<span id="displayUpgradeCostDisplay">2000</span> (+1 자동 $ 효율)
+            </button>
+
+            <button class="upgrade-button" id="skillButton" onclick="activateSkill()" disabled>
+                광속 계산 (XP: <span id="skillCostDisplay">50</span>)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 게임 변수 설정 ---
+        let money = 0;
+        let xp = 0;
+        let baseClickValue = 1; // POS 업그레이드로 증가
+        let employeeCount = 0;  // 알바 수
+        let autoMoneyRate = 0;  // 초당 자동 매출
+        let autoEfficiency = 1; // 냉장고 확장으로 증가
+
+        // --- 비용 및 증감률 ---
+        let hireCost = 1000;
+        let upgradeCost = 50;
+        let autoRobotCost = 5000;
+        let displayUpgradeCost = 2000;
+        let xpGain = 1;
+        let skillCost = 50;
+        let skillActive = false;
+        
+        // --- DOM 요소 ---
+        const moneyDisplay = document.getElementById('moneyDisplay');
+        const xpDisplay = document.getElementById('xpDisplay');
+        const clickValueDisplay = document.getElementById('clickValueDisplay');
+        const employeeCountDisplay = document.getElementById('employeeCount');
+        const autoMoneyDisplay = document.getElementById('autoMoneyDisplay');
+        const xpGainDisplay = document.getElementById('xpGainDisplay');
+        
+        const hireCostDisplay = document.getElementById('hireCostDisplay');
+        const upgradeCostDisplay = document.getElementById('upgradeCostDisplay');
+        const autoRobotCostDisplay = document.getElementById('autoRobotCostDisplay');
+        const displayUpgradeCostDisplay = document.getElementById('displayUpgradeCostDisplay');
+        const skillCostDisplay = document.getElementById('skillCostDisplay');
+
+        const hireButton = document.getElementById('hireButton');
+        const posUpgradeButton = document.getElementById('posUpgradeButton');
+        const autoRobotButton = document.getElementById('autoRobotButton');
+        const displayUpgradeButton = document.getElementById('displayUpgradeButton');
+        const skillButton = document.getElementById('skillButton');
+
+
+        // --- 함수: 클릭당 획득 금액 계산 ---
+        function getCurrentClickValue() {
+            // 알바 고용 시 (1 + 알바수) 배 증가
+            return baseClickValue * (1 + employeeCount); 
+        }
+        
+        // --- 함수: UI 업데이트 ---
+        function updateUI() {
+            moneyDisplay.textContent = money.toLocaleString();
+            xpDisplay.textContent = xp.toLocaleString();
+            clickValueDisplay.textContent = getCurrentClickValue().toLocaleString();
+            employeeCountDisplay.textContent = employeeCount.toLocaleString();
+            autoMoneyDisplay.textContent = (autoMoneyRate * autoEfficiency).toLocaleString();
+
+            hireCostDisplay.textContent = hireCost.toLocaleString();
+            upgradeCostDisplay.textContent = upgradeCost.toLocaleString();
+            autoRobotCostDisplay.textContent = autoRobotCost.toLocaleString();
+            displayUpgradeCostDisplay.textContent = displayUpgradeCost.toLocaleString();
+            skillCostDisplay.textContent = skillCost.toLocaleString();
+
+            // 버튼 활성화/비활성화
+            hireButton.disabled = money < hireCost;
+            posUpgradeButton.disabled = money < upgradeCost;
+            autoRobotButton.disabled = money < autoRobotCost;
+            displayUpgradeButton.disabled = money < displayUpgradeCost;
+            skillButton.disabled = xp < skillCost || skillActive;
+
+            // 스킬 버튼 텍스트
+            skillButton.textContent = skillActive ? '광속 계산 (활성화!)' : `광속 계산 (XP: ${skillCost})`;
+        }
+
+        // --- 함수: 메인 클릭 (매출) ---
+        function handleMainClick(event) {
+            let clickGain = getCurrentClickValue();
+            
+            // 스킬 활성화 시 3배 부스트
+            if (skillActive) {
+                clickGain *= 3; 
+            }
+            
+            money += clickGain;
+            
+            updateUI();
+            showPopupText(event.clientX, event.clientY, `+$${clickGain}`, 'gold');
+        }
+
+        // --- 함수: 보조 클릭 (XP) ---
+        function handleSideClick(event) {
+            xp += xpGain;
+            updateUI();
+            showPopupText(event.clientX, event.clientY, `+${xpGain} XP`, 'cyan');
+        }
+        
+        // --- 함수: 알바 고용 (클릭 효율 2배) ---
+        function hireEmployee() {
+            if (money >= hireCost) {
+                money -= hireCost;
+                employeeCount += 1;
+                
+                // 알바 고용 비용 증가 
+                hireCost = Math.floor(hireCost * 1.5); 
+                
+                updateUI();
+            }
+        }
+
+        // --- 함수: POS 업그레이드 (클릭당 $ 증가) ---
+        function upgradeClickValue() {
+            if (money >= upgradeCost) {
+                money -= upgradeCost;
+                baseClickValue += 1; 
+                
+                // 업그레이드 비용 증가
+                upgradeCost = Math.floor(upgradeCost * 1.5); 
+                
+                updateUI();
+            }
+        }
+
+        // --- 함수: 자동 재고 로봇 구매 (자동 매출 $ 증가) ---
+        function buyAutoRobot() {
+            if (money >= autoRobotCost) {
+                money -= autoRobotCost;
+                autoMoneyRate += 1; // 초당 1$ 기본 증가
+                
+                // 비용 증가
+                autoRobotCost = Math.floor(autoRobotCost * 1.8);
+                
+                updateUI();
+            }
+        }
+
+        // --- 함수: 냉장고 확장 (자동 매출 효율 증가) ---
+        function upgradeDisplay() {
+            if (money >= displayUpgradeCost) {
+                money -= displayUpgradeCost;
+                autoEfficiency += 1; // 자동 매출 효율 1 증가 (자동 매출 * 효율)
+                
+                // 비용 증가
+                displayUpgradeCost = Math.floor(displayUpgradeCost * 1.7);
+                
+                updateUI();
+            }
+        }
+        
+        // --- 함수: 광속 계산 스킬 활성화 (XP 사용) ---
+        function activateSkill() {
+            if (xp >= skillCost && !skillActive) {
+                xp -= skillCost;
+                skillActive = true;
+                updateUI();
+                
+                // 10초간 스킬 유지
+                setTimeout(() => {
+                    skillActive = false;
+                    updateUI();
+                }, 10000); // 10000ms = 10초
+            }
+        }
+
+        // --- 함수: 팝업 텍스트 효과 ---
+        function showPopupText(x, y, text, color) {
+            const popup = document.createElement('div');
+            popup.className = 'popup-text';
+            popup.textContent = text;
+            popup.style.color = color;
+            
+            // 화면 중앙에 위치하도록 조정
+            const rect = document.body.getBoundingClientRect();
+            popup.style.left = `${x}px`;
+            popup.style.top = `${y - 30}px`;
+            
+            document.body.appendChild(popup);
+            
+            popup.addEventListener('animationend', () => {
+                popup.remove();
+            });
+        }
+        
+        // --- 자동 매출 처리 루프 ---
+        setInterval(() => {
+            // (자동 매출 비율 * 효율) 만큼 돈 증가
+            const autoGain = autoMoneyRate * autoEfficiency; 
+            if (autoGain > 0) {
+                money += autoGain;
+                // 자동 매출이 일어날 때마다 팝업을 띄우지 않고, 콘솔에만 기록
+                // console.log(`자동 매출: +${autoGain}`);
+            }
+            updateUI();
+        }, 1000); // 1초마다 실행 (초당 매출)
+
+
+        // --- 게임 초기화 및 시작 ---
+        updateUI();
+    </script>
+
+</body>
+</html>
